@@ -1,0 +1,9 @@
+# Material de la máquina local: no se publica
+_local/
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

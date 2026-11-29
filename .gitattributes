@@ -1,0 +1,10 @@
+# Finales de línea LF en todos los sistemas: los scripts de hooks deben correr igual en Windows, macOS y Linux
+* text=auto eol=lf
+
+# Scripts de PowerShell con CRLF, que es lo que espera Windows PowerShell
+*.ps1 text eol=crlf
+
+# Binarios
+*.png binary
+*.jpg binary
+*.pdf binary
