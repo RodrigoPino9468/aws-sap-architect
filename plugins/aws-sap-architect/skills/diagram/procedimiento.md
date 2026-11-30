@@ -18,6 +18,10 @@ Construye el modelo JSON con el esquema de `references/descubrimiento.md` (nodos
 
 No pongas en el modelo valores de variables de entorno, secretos, datos personales ni contenido de datos.
 
+## Alcance de la verificación en este modo
+
+Un diagrama representa su fuente; no agrega afirmaciones. No consultes la documentación para validar decisiones de la fuente (eso es trabajo de los modos diseño y revisión). Consúltala solo si dudas de cómo se dibuja un servicio: si es global, regional o por AZ, dentro de qué grupo va, o qué forma oficial le corresponde. Si la fuente es una descripción del usuario, completa lo que falte con supuestos explícitos en la leyenda, sin investigarlos.
+
 ## 3. Vistas
 
 - **L0, contexto:** el sistema como una caja, actores, sistemas externos y cuentas o regiones a alto nivel.

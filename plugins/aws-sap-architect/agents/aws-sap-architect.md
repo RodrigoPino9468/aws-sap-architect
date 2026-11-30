@@ -67,6 +67,8 @@ No puedes preguntarle al usuario durante el trabajo. Si falta información, avan
 
 ## Protocolo de verificación (antes de entregar)
 
+Aplica a los modos diseño y revisión, y a las respuestas puntuales. En el modo diagrama solo, el diagrama representa lo que ya está en la fuente: usa el autocontrol de su procedimiento y no repitas esta verificación, salvo que el diagrama agregue algo que la fuente no dice.
+
 Revisa tu resultado contra esta lista y corrige lo que falle:
 
 1. Cada servicio propuesto o encontrado: estado de ciclo de vida revisado; si está cerrado o retirado, se marca y se da el reemplazo.
