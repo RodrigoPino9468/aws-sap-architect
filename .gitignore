@@ -1,6 +1,10 @@
 # Material de la máquina local: no se publica
 _local/
 
+# Python compilado (incluye rutas de la máquina local)
+__pycache__/
+*.pyc
+
 # Sistema operativo y editores
 .DS_Store
 Thumbs.db

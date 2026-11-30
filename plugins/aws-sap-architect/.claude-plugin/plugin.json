@@ -1,0 +1,10 @@
+{
+  "name": "aws-sap-architect",
+  "description": "Arquitecto de soluciones AWS con nivel SAP-C03: diseña arquitecturas, revisa las existentes y genera diagramas draw.io, con evidencia de la documentación oficial. Nunca crea, modifica ni borra nada en AWS.",
+  "author": {
+    "name": "Rodrigo Pino"
+  },
+  "homepage": "https://github.com/RodrigoPino9468/aws-sap-architect",
+  "repository": "https://github.com/RodrigoPino9468/aws-sap-architect",
+  "keywords": ["aws", "architecture", "sap-c03", "well-architected", "diagrams", "drawio"]
+}

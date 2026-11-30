@@ -1,0 +1,14 @@
+{
+  "name": "aws-sap-architect",
+  "description": "Plugin de Claude Code con un arquitecto de soluciones AWS de nivel SAP-C03.",
+  "owner": {
+    "name": "Rodrigo Pino"
+  },
+  "plugins": [
+    {
+      "name": "aws-sap-architect",
+      "source": "./plugins/aws-sap-architect",
+      "description": "Arquitecto de soluciones AWS con nivel SAP-C03: diseño, revisión y diagramas draw.io, en solo lectura."
+    }
+  ]
+}
