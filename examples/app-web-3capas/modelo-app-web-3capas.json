@@ -1,0 +1,97 @@
+{
+  "meta": {
+    "generatedAt": "2026-11-30T00:00:00Z",
+    "source": "designed",
+    "accounts": ["no-provista"],
+    "regions": ["us-east-1"],
+    "sources": ["descripcion-de-la-arquitectura"],
+    "coverage": {
+      "configRecorder": "no-aplica",
+      "resourceExplorer": "no-aplica",
+      "gaps": [
+        "No se leyo ninguna cuenta AWS: la unica fuente es la descripcion textual entregada.",
+        "No hay IDs reales de cuenta, VPC, subnets, bucket, cluster ni distribucion.",
+        "No se describen observabilidad, CI/CD, DNS (Route 53), certificados (ACM), cifrado (KMS) ni backups: quedan fuera del modelo."
+      ]
+    },
+    "redactions": [],
+    "assumptions": [
+      { "id": "a-cidr-vpc", "campo": "VPC CIDR", "valor": "10.0.0.0/16", "razon": "la descripcion no fija direccionamiento; se usa el rango privado tipico de ejemplo" },
+      { "id": "a-cidr-subnets", "campo": "CIDR de subnets", "valor": "publicas 10.0.0.0/24 y 10.0.1.0/24; app 10.0.10.0/24 y 10.0.11.0/24; datos 10.0.20.0/24 y 10.0.21.0/24", "razon": "derivados del CIDR asumido, /24 por subnet, bloques separados por capa" },
+      { "id": "a-az", "campo": "Availability Zones", "valor": "use1-az1 y use1-az2 (AZ ID)", "razon": "la descripcion dice '2 AZ' sin nombrarlas; se usan AZ ID porque los nombres varian por cuenta" },
+      { "id": "a-nombres", "campo": "Nombres de recursos", "valor": "vpc-app-web, alb-web, ecs-svc-web, aurora-app, bucket de estaticos sin nombre propio", "razon": "etiquetas legibles; ningun nombre fue provisto" },
+      { "id": "a-puerto-edge", "campo": "Usuarios a CloudFront y CloudFront a ALB", "valor": "HTTPS 443", "razon": "entrada publica de una app web; no se fijo el protocolo" },
+      { "id": "a-puerto-alb-ecs", "campo": "ALB a tareas Fargate", "valor": "HTTP 8080, target group de tipo ip", "razon": "ECS en Fargate usa red awsvpc, por lo que el target group es 'ip'; el puerto de contenedor no fue provisto" },
+      { "id": "a-puerto-db", "campo": "Tareas Fargate a Aurora", "valor": "TCP 5432", "razon": "puerto por defecto del motor PostgreSQL; no fue provisto" },
+      { "id": "a-sg", "campo": "Security groups", "valor": "sg-alb (443 desde Internet), sg-ecs (8080 solo desde sg-alb), sg-aurora (5432 solo desde sg-ecs)", "razon": "la descripcion no define SGs; se asume el encadenamiento minimo de 3 capas. No se dibujan: las vistas pedidas son L0 y L1, no la vista de seguridad" },
+      { "id": "a-cf-alb-origen", "campo": "Proteccion del origen ALB", "valor": "no definida", "razon": "la descripcion dice que el ALB es publico y que CloudFront es la entrada; no indica si hay restriccion del ALB a CloudFront (prefix list de CloudFront, header secreto o VPC origin). Queda como pregunta abierta" },
+      { "id": "a-ha-nat", "campo": "NAT Gateway", "valor": "uno por AZ, cada uno en la subnet publica de su AZ, usado por las subnets privadas de aplicacion de esa misma AZ", "razon": "declarado en la descripcion; el mapeo subnet privada a NAT de su propia AZ es la practica estandar y se marca como inferido en las aristas de egreso" }
+    ]
+  },
+  "groups": [
+    { "id": "use1", "kind": "region", "label": "us-east-1" },
+    { "id": "vpc-main", "kind": "vpc", "label": "VPC app-web", "parent": "use1", "props": { "cidr": "10.0.0.0/16", "assumed": ["cidr", "label"] } },
+    { "id": "use1-az1", "kind": "az", "label": "use1-az1", "parent": "vpc-main" },
+    { "id": "use1-az2", "kind": "az", "label": "use1-az2", "parent": "vpc-main" },
+    { "id": "subnet-public-az1", "kind": "subnet", "visibility": "public", "label": "Public subnet 10.0.0.0/24", "parent": "use1-az1", "props": { "cidr": "10.0.0.0/24", "assumed": ["cidr"] } },
+    { "id": "subnet-app-az1", "kind": "subnet", "visibility": "private", "label": "Private subnet app 10.0.10.0/24", "parent": "use1-az1", "props": { "cidr": "10.0.10.0/24", "assumed": ["cidr"] } },
+    { "id": "subnet-data-az1", "kind": "subnet", "visibility": "private", "label": "Private subnet data 10.0.20.0/24", "parent": "use1-az1", "props": { "cidr": "10.0.20.0/24", "assumed": ["cidr"] } },
+    { "id": "subnet-public-az2", "kind": "subnet", "visibility": "public", "label": "Public subnet 10.0.1.0/24", "parent": "use1-az2", "props": { "cidr": "10.0.1.0/24", "assumed": ["cidr"] } },
+    { "id": "subnet-app-az2", "kind": "subnet", "visibility": "private", "label": "Private subnet app 10.0.11.0/24", "parent": "use1-az2", "props": { "cidr": "10.0.11.0/24", "assumed": ["cidr"] } },
+    { "id": "subnet-data-az2", "kind": "subnet", "visibility": "private", "label": "Private subnet data 10.0.21.0/24", "parent": "use1-az2", "props": { "cidr": "10.0.21.0/24", "assumed": ["cidr"] } }
+  ],
+  "nodes": [
+    { "id": "users", "type": "External::Users", "icon": "mxgraph.aws4.users", "label": "Usuarios de Internet", "status": "external", "props": { "note": "actor, fuera de AWS Cloud" } },
+    { "id": "internet", "type": "External::Internet", "icon": "mxgraph.aws4.internet", "label": "Internet", "status": "external", "props": { "note": "destino del trafico saliente de las subnets privadas de aplicacion; solo se dibuja en L0" } },
+    { "id": "waf-webacl", "type": "AWS::WAFv2::WebACL", "icon": "mxgraph.aws4.waf", "label": "AWS WAF WebACL", "status": "proposed", "props": { "scope": "CLOUDFRONT", "global": true } },
+    { "id": "cf-dist", "type": "AWS::CloudFront::Distribution", "icon": "mxgraph.aws4.cloudfront", "label": "CloudFront (entrada publica)", "status": "proposed", "props": { "global": true, "origins": ["s3-static", "alb"], "note": "dos origenes: S3 para estaticos via OAC y ALB para dinamico" } },
+    { "id": "cf-oac", "type": "AWS::CloudFront::OriginAccessControl", "label": "Origin Access Control (S3)", "status": "proposed", "props": { "originType": "s3", "signingBehavior": "always", "rendered": "no se dibuja como icono: no existe shape AWS para OAC; se representa en la etiqueta de la arista cf-dist a s3-static" } },
+    { "id": "s3-static", "type": "AWS::S3::Bucket", "icon": "mxgraph.aws4.s3", "label": "S3 contenido estatico", "group": "use1", "status": "proposed", "props": { "publicAccess": "bloqueado", "acceso": "solo CloudFront via OAC (bucket policy con el service principal cloudfront.amazonaws.com)" } },
+    { "id": "igw", "type": "AWS::EC2::InternetGateway", "icon": "mxgraph.aws4.internet_gateway", "label": "Internet Gateway", "group": "vpc-main", "status": "proposed" },
+    { "id": "alb", "type": "AWS::ElasticLoadBalancingV2::LoadBalancer", "icon": "mxgraph.aws4.application_load_balancer", "label": "ALB publico", "group": "vpc-main", "spans": ["subnet-public-az1", "subnet-public-az2"], "status": "proposed", "props": { "scheme": "internet-facing", "type": "application", "targetGroupType": "ip", "assumed": ["targetGroupType"] } },
+    { "id": "nat-az1", "type": "AWS::EC2::NatGateway", "icon": "mxgraph.aws4.nat_gateway", "label": "NAT Gateway az1", "group": "subnet-public-az1", "status": "proposed" },
+    { "id": "nat-az2", "type": "AWS::EC2::NatGateway", "icon": "mxgraph.aws4.nat_gateway", "label": "NAT Gateway az2", "group": "subnet-public-az2", "status": "proposed" },
+    { "id": "ecs-svc-web", "type": "AWS::ECS::Service", "icon": "mxgraph.aws4.fargate", "label": "ECS service web (Fargate)", "group": "vpc-main", "spans": ["subnet-app-az1", "subnet-app-az2"], "status": "proposed", "props": { "launchType": "FARGATE", "networkMode": "awsvpc", "rendered": "nodo colapsado del servicio ECS; se dibuja en L0. En L1 se despliega como ecs-svc-az1 y ecs-svc-az2" } },
+    { "id": "ecs-svc-az1", "type": "AWS::ECS::Service", "icon": "mxgraph.aws4.fargate", "label": "ECS service web (Fargate) - tareas az1", "group": "subnet-app-az1", "status": "proposed", "props": { "launchType": "FARGATE", "networkMode": "awsvpc", "note": "un unico servicio ECS; se modela un nodo por AZ para mostrar el reparto de tareas" } },
+    { "id": "ecs-svc-az2", "type": "AWS::ECS::Service", "icon": "mxgraph.aws4.fargate", "label": "ECS service web (Fargate) - tareas az2", "group": "subnet-app-az2", "status": "proposed", "props": { "launchType": "FARGATE", "networkMode": "awsvpc", "note": "mismo servicio ECS que ecs-svc-az1" } },
+    { "id": "aurora-cluster", "type": "AWS::RDS::DBCluster", "icon": "mxgraph.aws4.aurora", "label": "Aurora PostgreSQL Multi-AZ", "group": "vpc-main", "spans": ["subnet-data-az1", "subnet-data-az2"], "status": "proposed", "props": { "engine": "aurora-postgresql", "multiAZ": true, "rendered": "se dibuja como un icono en L0; en L1 se dibujan sus dos instancias (writer y reader)" } },
+    { "id": "aurora-writer", "type": "AWS::RDS::DBInstance", "icon": "mxgraph.aws4.aurora_instance", "label": "Aurora writer", "group": "subnet-data-az1", "status": "proposed", "props": { "role": "writer", "cluster": "aurora-cluster" } },
+    { "id": "aurora-reader", "type": "AWS::RDS::DBInstance", "icon": "mxgraph.aws4.aurora_instance", "label": "Aurora reader", "group": "subnet-data-az2", "status": "proposed", "props": { "role": "reader", "cluster": "aurora-cluster" } },
+    { "id": "db-subnet-group", "type": "AWS::RDS::DBSubnetGroup", "label": "DB subnet group (subnets privadas de datos, 2 AZ)", "group": "vpc-main", "status": "proposed", "props": { "subnets": ["subnet-data-az1", "subnet-data-az2"], "rendered": "no se dibuja: se representa por la ubicacion de las instancias Aurora en las subnets de datos" } }
+  ],
+  "edges": [
+    { "id": "e-users-cf", "source": "users", "target": "cf-dist", "kind": "routes", "label": "HTTPS 443", "evidence": "descripcion, vineta 1: CloudFront como entrada publica", "confidence": "declared" },
+    { "id": "e-waf-cf", "source": "waf-webacl", "target": "cf-dist", "kind": "protects", "label": "WebACL scope CLOUDFRONT", "evidence": "descripcion, vineta 1: AWS WAF asociado con WebACL scope CLOUDFRONT", "confidence": "declared" },
+    { "id": "e-cf-s3", "source": "cf-dist", "target": "s3-static", "kind": "reads", "label": "estaticos - OAC (SigV4)", "evidence": "descripcion, vinetas 7 y 8: S3 servido por CloudFront mediante OAC; bucket no publico", "confidence": "declared" },
+    { "id": "e-cf-alb", "source": "cf-dist", "target": "alb", "kind": "routes", "label": "dinamico - HTTPS 443", "evidence": "descripcion, vinetas 2 y 8: detras de CloudFront un ALB publico, segundo origen de la distribucion", "confidence": "declared" },
+    { "id": "e-alb-ecs1", "source": "alb", "target": "ecs-svc-az1", "kind": "routes", "label": "HTTP 8080 (target group ip)", "evidence": "descripcion, vineta 3: tareas registradas como target group del ALB; puerto inferido", "confidence": "declared" },
+    { "id": "e-alb-ecs2", "source": "alb", "target": "ecs-svc-az2", "kind": "routes", "label": "HTTP 8080 (target group ip)", "evidence": "descripcion, vineta 3: tareas registradas como target group del ALB; puerto inferido", "confidence": "declared" },
+    { "id": "e-ecs1-aurora", "source": "ecs-svc-az1", "target": "aurora-writer", "kind": "writes", "label": "TCP 5432 (inferida)", "evidence": "arquitectura de 3 capas descrita (vinetas 3 y 4); la descripcion no declara explicitamente la llamada aplicacion a base de datos ni el puerto", "confidence": "inferred" },
+    { "id": "e-ecs2-aurora", "source": "ecs-svc-az2", "target": "aurora-writer", "kind": "writes", "label": "TCP 5432 (inferida)", "evidence": "arquitectura de 3 capas descrita (vinetas 3 y 4); la descripcion no declara explicitamente la llamada aplicacion a base de datos ni el puerto", "confidence": "inferred" },
+    { "id": "e-aurora-repl", "source": "aurora-writer", "target": "aurora-reader", "kind": "replicates", "label": "replicacion Multi-AZ", "evidence": "descripcion, vineta 4: Aurora PostgreSQL Multi-AZ con writer y reader en AZ distintas", "confidence": "declared" },
+    { "id": "e-ecs1-nat1", "source": "ecs-svc-az1", "target": "nat-az1", "kind": "routes", "label": "egreso 0.0.0.0/0", "evidence": "descripcion, vineta 5: un NAT Gateway por AZ para salida a Internet de las subnets privadas de aplicacion", "confidence": "declared" },
+    { "id": "e-ecs2-nat2", "source": "ecs-svc-az2", "target": "nat-az2", "kind": "routes", "label": "egreso 0.0.0.0/0", "evidence": "descripcion, vineta 5: un NAT Gateway por AZ para salida a Internet de las subnets privadas de aplicacion", "confidence": "declared" },
+    { "id": "e-nat1-igw", "source": "nat-az1", "target": "igw", "kind": "routes", "evidence": "descripcion, vinetas 5 y 6: NAT en subnets publicas e Internet Gateway en la VPC", "confidence": "declared" },
+    { "id": "e-nat2-igw", "source": "nat-az2", "target": "igw", "kind": "routes", "evidence": "descripcion, vinetas 5 y 6: NAT en subnets publicas e Internet Gateway en la VPC", "confidence": "declared" },
+    { "id": "e-igw-internet", "source": "igw", "target": "internet", "kind": "routes", "label": "salida a Internet", "evidence": "descripcion, vinetas 5 y 6", "confidence": "declared" },
+    { "id": "e-alb-ecs-l0", "source": "alb", "target": "ecs-svc-web", "kind": "routes", "label": "HTTP 8080 (target group ip)", "evidence": "colapso en L0 de e-alb-ecs1 y e-alb-ecs2", "confidence": "declared", "collapsedFrom": ["e-alb-ecs1", "e-alb-ecs2"] },
+    { "id": "e-ecs-aurora-l0", "source": "ecs-svc-web", "target": "aurora-cluster", "kind": "writes", "label": "TCP 5432 (inferida)", "evidence": "colapso en L0 de e-ecs1-aurora y e-ecs2-aurora; la descripcion no declara explicitamente la llamada aplicacion a base de datos ni el puerto", "confidence": "inferred", "collapsedFrom": ["e-ecs1-aurora", "e-ecs2-aurora"] },
+    { "id": "e-egreso-l0", "source": "ecs-svc-web", "target": "internet", "kind": "routes", "label": "egreso via NAT Gateway (1 por AZ) + IGW", "evidence": "colapso en L0 de e-ecs1-nat1, e-ecs2-nat2, e-nat1-igw, e-nat2-igw y e-igw-internet", "confidence": "declared", "collapsedFrom": ["e-ecs1-nat1", "e-ecs2-nat2", "e-nat1-igw", "e-nat2-igw", "e-igw-internet"] }
+  ],
+  "views": [
+    {
+      "id": "l0-contexto",
+      "kind": "landscape",
+      "include": { "accounts": ["no-provista"], "regions": ["us-east-1"] },
+      "collapse": ["AWS::EC2::NatGateway", "AWS::EC2::InternetGateway", "AWS::RDS::DBInstance"],
+      "file": "l0-contexto-app-web-3capas.drawio"
+    },
+    {
+      "id": "l1-arquitectura",
+      "kind": "account",
+      "include": { "accounts": ["no-provista"], "regions": ["us-east-1"] },
+      "collapse": ["External::Internet"],
+      "file": "l1-arquitectura-app-web-3capas.drawio"
+    }
+  ]
+}
